@@ -193,7 +193,7 @@ test('タグで絞り込み中に追加された画像は、タグ付けが済�
 
   // タグ付けの完了通知で一覧を引き直し、9 枚になる
   await window.evaluate("window.api.scanControl('resume')")
-  await expect(window.locator('.status--done')).toHaveText('タグ付け完了 9 / 9', {
+  await expect(window.locator('.status--done')).toHaveText('タグ付け完了 1 / 1', {
     timeout: 30_000
   })
   await expect(window.locator('.toolbar__count')).toHaveText('9 枚', { timeout: 20_000 })
@@ -209,8 +209,10 @@ test('新しく追加された画像も自動でタグ付けされる', async ()
   await writeImage(path.join(fixture.root, 'b', '11.png'), 2)
 
   await expect(window.locator('.toolbar__count')).toHaveText('9 枚', { timeout: 20_000 })
-  await expect(window.locator('.status--done')).toHaveText('タグ付け完了 9 / 9', {
+  // 分母はライブラリ全体 (9 枚) ではなく、今回タグ付けした 1 枚
+  await expect(window.locator('.status--done')).toHaveText('タグ付け完了 1 / 1', {
     timeout: 30_000
   })
+  await window.locator('.toolbar').screenshot({ path: `${SHOTS}/04b-tag-progress-added.png` })
   await expectTagPanelReady(9)
 })

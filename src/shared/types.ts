@@ -191,9 +191,9 @@ export interface DownloadProgress {
 }
 
 export interface ScanProgress {
-  /** タグ付け済み枚数 */
+  /** 今回のタグ付けで処理し終えた枚数 */
   done: number
-  /** タグ付け対象の総数 */
+  /** 今回のタグ付けの対象枚数 (開始時点で未タグ付けだった枚数。途中で増えた分は足す) */
   total: number
   /** 現在処理中のファイル名 */
   current: string | null
