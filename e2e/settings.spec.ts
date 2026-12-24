@@ -136,12 +136,12 @@ test('自動タグ付けを止めると新しい画像はスキャンされな�
   await writeImage(path.join(fixture.root, 'b', '12.png'), 4)
   await expect(window.locator('.toolbar__count')).toHaveText('9 枚', { timeout: 20_000 })
   // 枚数は増えるがタグ付けは進まない (完了表示にならない)
-  await expect(window.locator('.status')).not.toHaveText('タグ付け完了 9 / 9')
+  await expect(window.locator('.status')).not.toHaveText('タグ付け完了 1 / 1')
 
   await openSettings()
   await window.locator('#autoscan').check()
   await closeSettings()
-  await expect(window.locator('.status--done')).toHaveText('タグ付け完了 9 / 9', {
+  await expect(window.locator('.status--done')).toHaveText('タグ付け完了 1 / 1', {
     timeout: 60_000
   })
 })

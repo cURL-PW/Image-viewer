@@ -9,6 +9,7 @@ import type { DerivedImageCache } from '../image-cache'
 import type { Library } from '../library'
 import type { SettingsStore } from '../settings'
 import { ensureModel } from './model'
+import { nextTagSession, type TagSession } from './progress'
 import { providerCandidates, type WorkerRequest, type WorkerResponse } from './protocol'
 
 /** DB から一度に先読みする未スキャン画像の件数 */
@@ -74,6 +75,8 @@ export class TaggerService {
   private downloadJob: { cancelled: boolean } | null = null
   /** 未ダウンロードを飛ばした回数。進捗の再計算を間引くために使う */
   private skipped = 0
+  /** 今回のタグ付け (分母は開始時点の未タグ付け枚数) */
+  private session: TagSession | null = null
 
   constructor(
     private db: LibraryDb,
@@ -301,6 +304,10 @@ export class TaggerService {
         QUEUE_CHUNK
       )
     }
+
+    // 新しい回の始まりは、間引きを待たずに数えて分母を決める。
+    // 1 枚だけ追加されたときなど、次の集計までに終わってしまうことがあるため
+    if (this.queue.length > 0 && (!this.session || this.session.finished)) this.countNow()
 
     if (this.queue.length === 0) {
       // 走査中ならこの後追加される可能性があるので idle にとどめる
@@ -544,6 +551,7 @@ export class TaggerService {
     const cloud = this.guard.status
     const rootId = this.library.currentRootId
     if (rootId === null) {
+      this.session = null
       this.progress = {
         ...this.progress,
         done: 0,
@@ -557,10 +565,11 @@ export class TaggerService {
       return
     }
     const counts = this.db.countUnscanned(rootId, this.settings.get().modelId)
+    this.session = nextTagSession(this.session, rootId, counts.pending)
     this.progress = {
       ...this.progress,
-      done: counts.total - counts.pending,
-      total: counts.total,
+      done: this.session?.done ?? 0,
+      total: this.session?.total ?? 0,
       notDownloaded: this.db.countScanErrors(rootId, PLACEHOLDER_MESSAGE),
       cloudFolder: cloud.cloudFolder,
       cloudBlocked: cloud.blocked,
