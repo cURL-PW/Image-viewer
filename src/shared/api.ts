@@ -45,6 +45,8 @@ export interface RendererApi {
   listLibraries(): Promise<LibraryInfo[]>
   /** 登録済みライブラリを開く。開けなければ今のルートを返す */
   switchLibrary(id: number): Promise<RootInfo | null>
+  /** 開いているライブラリの差分を取り直す (更新ボタン・F5)。走査中なら何もせず false */
+  refreshLibrary(): Promise<boolean>
   /** ライブラリの登録を外す (フォルダの中身は消さない)。切り替わった後のルートを返す */
   removeLibrary(id: number): Promise<RootInfo | null>
   getTree(): Promise<FolderNode | null>

@@ -49,6 +49,27 @@ function ScanStatus(): React.JSX.Element | null {
   )
 }
 
+/**
+ * 開いているライブラリの差分を取り直す。起動中に iCloud などで増えた画像は
+ * フォルダ監視の通知が来ないことがあるので、そのとき用の手動の手段。F5 でも同じ。
+ */
+function RefreshButton(): React.JSX.Element {
+  const scanning = useStore((state) => state.index.scanning)
+  const refreshLibrary = useStore((state) => state.refreshLibrary)
+  return (
+    <button
+      type="button"
+      className="button button--icon"
+      aria-label="更新"
+      title={scanning ? 'フォルダを走査中です' : '更新 (F5) — 増えた画像・消えた画像を取り直す'}
+      disabled={scanning}
+      onClick={() => void refreshLibrary()}
+    >
+      ⟳
+    </button>
+  )
+}
+
 export default function Toolbar(): React.JSX.Element {
   const root = useStore((state) => state.root)
   const openFolder = useStore((state) => state.openFolder)
@@ -122,6 +143,7 @@ export default function Toolbar(): React.JSX.Element {
           {scanning ? '⏸' : '▶'}
         </button>
       )}
+      {root && <RefreshButton />}
       <button
         type="button"
         className="button button--icon"

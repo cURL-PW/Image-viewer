@@ -194,6 +194,8 @@ export class Library extends EventEmitter<LibraryEvents> {
   private flushTimer: NodeJS.Timeout | null = null
   private rescanTimer: NodeJS.Timeout | null = null
   private restartTimer: NodeJS.Timeout | null = null
+  /** 最後に差分走査を終えた時刻 (ウィンドウ復帰時の取り直しを間引くため) */
+  private lastSyncedAt = 0
 
   constructor(
     private db: LibraryDb,
@@ -213,6 +215,24 @@ export class Library extends EventEmitter<LibraryEvents> {
 
   get isIndexing(): boolean {
     return this.indexing
+  }
+
+  /** 最後に差分走査を終えた時刻 (ミリ秒)。まだ一度も終えていなければ 0 */
+  get lastSyncTime(): number {
+    return this.lastSyncedAt
+  }
+
+  /**
+   * 開いているライブラリの差分を取り直す (更新ボタン・ウィンドウ復帰時)。
+   *
+   * 監視の通知が来ない追加 (iCloud for Windows が後から置いたプレースホルダーなど) を
+   * 拾うための手段。登録済みのファイルは stat しないので、9 万件でも中身は読まない。
+   * 走査中なら何もせず null を返す (いま走っている走査が同じことをしている)。
+   */
+  async refresh(): Promise<{ added: number; removed: number } | null> {
+    if (this.rootId === null || this.indexing) return null
+    debugLog().log({ kind: 'walk-start', note: '更新' })
+    return this.syncAll(this.generation)
   }
 
   /** ルートを切り替え、差分同期と監視を開始する。 */
@@ -276,10 +296,10 @@ export class Library extends EventEmitter<LibraryEvents> {
    * 全走査を行い DB と実ファイルの差分を解消する。
    * 監視していない間に起きた追加・更新・削除もここで拾う。
    */
-  private async syncAll(generation: number): Promise<void> {
+  private async syncAll(generation: number): Promise<{ added: number; removed: number } | null> {
     const rootId = this.rootId
     const rootPath = this.rootPath
-    if (rootId === null || rootPath === null) return
+    if (rootId === null || rootPath === null) return null
 
     this.indexing = true
     this.emit('indexProgress', { found: 0, scanning: true })
@@ -294,6 +314,7 @@ export class Library extends EventEmitter<LibraryEvents> {
     const walkKnown = known.size > 0 ? known : undefined
     const seen = new Set<string>()
     let found = 0
+    let addedCount = 0
     // 走査中の通知はまとめる。1 バッチごとに投げると renderer が毎回
     // 全件を引き直し、9 万枚では往復だけで数十秒になる
     let lastEmit = 0
@@ -319,10 +340,11 @@ export class Library extends EventEmitter<LibraryEvents> {
 
     try {
       for await (const batch of walkImages(rootPath, { gate: this.gate, known: walkKnown })) {
-        if (generation !== this.generation) return // ルートが切り替わった
+        if (generation !== this.generation) return null // ルートが切り替わった
         for (const file of batch) seen.add(file.relPath)
         const { added, updated } = this.db.upsertMany(rootId, batch, known)
         found += batch.length
+        addedCount += added.length
         if (added.length > 0) pendingAdded.push(...added)
         if (updated.length > 0) pendingUpdated.push(...updated)
         emitPending(false)
@@ -330,7 +352,7 @@ export class Library extends EventEmitter<LibraryEvents> {
         await new Promise((resolve) => setImmediate(resolve))
       }
 
-      if (generation !== this.generation) return
+      if (generation !== this.generation) return null
 
       // 走査で見つからなかった = 監視外で削除されたもの
       const removed: number[] = []
@@ -348,8 +370,10 @@ export class Library extends EventEmitter<LibraryEvents> {
         decision: 'allowed',
         ms: Date.now() - startedAt,
         target: rootPath,
-        note: `${found} 件 (削除 ${removed.length})`
+        note: `${found} 件 (追加 ${addedCount} / 削除 ${removed.length})`
       })
+      this.lastSyncedAt = Date.now()
+      return { added: addedCount, removed: removed.length }
     } catch (error) {
       // 例外で黙って止まると「固まった」のか「終わった」のか分からなくなる
       log.flushCounts()
@@ -361,6 +385,7 @@ export class Library extends EventEmitter<LibraryEvents> {
         note: error instanceof Error ? error.message : String(error)
       })
       console.error('[library] 走査に失敗しました', error)
+      return null
     } finally {
       if (generation === this.generation) {
         this.indexing = false
@@ -383,6 +408,8 @@ export class Library extends EventEmitter<LibraryEvents> {
    * OS 標準の再帰監視ならハンドルは 1 つで、準備中にファイルを触らない。
    */
   private startWatching(rootPath: string): void {
+    // e2e で「監視の通知が来ない」状態 (iCloud のプレースホルダーで起きうる) を再現する
+    if (process.env.IMAGE_VIEWER_DISABLE_WATCH === '1') return
     try {
       const watcher = watch(rootPath, { recursive: true, persistent: true }, (eventType, name) => {
         // 取りこぼし (プラットフォームによっては名前が来ない) は全走査で拾い直す
