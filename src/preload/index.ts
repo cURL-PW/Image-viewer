@@ -40,6 +40,7 @@ const api: RendererApi = {
   copyImage: (id, kind) => ipcRenderer.invoke(IPC.copyImage, id, kind),
   platform: process.platform,
   listTags: (request) => ipcRenderer.invoke(IPC.listTags, request),
+  refreshLibrary: () => ipcRenderer.invoke(IPC.refreshLibrary),
   scanControl: (command) => ipcRenderer.invoke(IPC.scanControl, command),
   downloadFolder: (request) => ipcRenderer.invoke(IPC.downloadFolder, request),
   cancelDownload: () => ipcRenderer.invoke(IPC.cancelDownload),

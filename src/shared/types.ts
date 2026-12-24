@@ -368,6 +368,7 @@ export const IPC = {
   openImageExternal: 'library:openImageExternal',
   copyImage: 'library:copyImage',
   listTags: 'tags:list',
+  refreshLibrary: 'library:refresh',
   scanControl: 'scan:control',
   getScanProgress: 'scan:getProgress',
   downloadFolder: 'library:downloadFolder',

@@ -87,20 +87,59 @@ export async function closeRoot(ctx: AppContext): Promise<void> {
  */
 export async function refreshPlaceholderIndex(
   ctx: AppContext,
-  rootPath: string
+  rootPath: string,
+  { partial = true }: { partial?: boolean } = {}
 ): Promise<void> {
   const paths = await listPlaceholders(rootPath, {
     // 9 万件の列挙は数十秒かかる。終わるまで 1 枚も弾けない状態にしないよう、
-    // 途中経過をそのつど門番へ渡す
-    onProgress: (partial) => {
-      if (ctx.library.currentRootPath !== rootPath) return
-      ctx.guard.setPlaceholderIndex(partial, false)
-    }
+    // 途中経過をそのつど門番へ渡す。作り直し (更新) のときは前の一覧が使えるので、
+    // 途中経過で置き換えると既知の未ダウンロードを取りこぼす。終わってから差し替える
+    onProgress: partial
+      ? (partialPaths) => {
+          if (ctx.library.currentRootPath !== rootPath) return
+          ctx.guard.setPlaceholderIndex(partialPaths, false)
+        }
+      : undefined
   })
   // 待っている間にフォルダが切り替わっていたら捨てる
   if (ctx.library.currentRootPath !== rootPath) return
   ctx.guard.setPlaceholderIndex(paths)
   ctx.tagger.notifyLibraryChanged()
+}
+
+/** ウィンドウに戻ったとき、前回の走査からこれだけ経っていれば取り直す */
+export const FOCUS_REFRESH_INTERVAL = 3 * 60 * 1000
+
+let placeholderRefresh: Promise<void> | null = null
+
+/**
+ * 開いているライブラリの差分を取り直す (更新ボタン・F5・ウィンドウ復帰時)。
+ *
+ * 起動中に iCloud などが置いた画像は、監視の通知が来ないことがある。差分走査で拾い、
+ * 新しく見つかったものがあれば未ダウンロードの一覧も作り直す (一覧に無いと
+ * 「ダウンロード済み」とみなしてサムネイル生成が実体を取りに行ってしまうため)。
+ */
+export async function refreshRoot(
+  ctx: AppContext,
+  reason: 'manual' | 'focus'
+): Promise<boolean> {
+  const rootPath = ctx.library.currentRootPath
+  if (!rootPath) return false
+  if (reason === 'focus') {
+    const last = ctx.library.lastSyncTime
+    if (last === 0 || Date.now() - last < FOCUS_REFRESH_INTERVAL) return false
+  }
+  debugLog().log({ kind: 'refresh', target: rootPath, note: reason })
+  const result = await ctx.library.refresh()
+  if (!result) return false
+  if (result.added > 0 && !placeholderRefresh) {
+    placeholderRefresh = refreshPlaceholderIndex(ctx, rootPath, { partial: false })
+      .catch((error) => console.error('[library] 未ダウンロード一覧の作り直しに失敗', error))
+      .finally(() => {
+        placeholderRefresh = null
+      })
+  }
+  return true
 }
 
 /** 開いている全ウィンドウへイベントを送る。 */

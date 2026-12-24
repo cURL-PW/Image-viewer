@@ -118,6 +118,8 @@ interface Actions {
   switchLibrary(id: number): Promise<void>
   removeLibrary(id: number): Promise<void>
   refreshLibraries(): Promise<void>
+  /** 開いているライブラリの差分を取り直す (更新ボタン・F5) */
+  refreshLibrary(): Promise<void>
   setDir(dir: string): void
   setRecursive(recursive: boolean): void
   setSort(sortKey: SortKey, sortOrder: SortOrder): void
@@ -604,6 +606,12 @@ export const useStore = create<State & Actions>((set, get) => {
       }
       // 中身が同じなら前の配列を使い続ける。グリッドが表示範囲を計算し直さずに済む
       set({ ids: sameIds(state.ids, ids) ? state.ids : ids, loading: false, viewerIndex })
+    },
+
+    async refreshLibrary() {
+      if (!get().root || get().index.scanning) return
+      // 走査の進み具合は onIndexProgress で届く。結果の反映は onLibraryChanged が行う
+      await window.api.refreshLibrary()
     },
 
     async refreshTree() {

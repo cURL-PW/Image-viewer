@@ -33,6 +33,7 @@ import {
   importTargetKey,
   loadImportTarget,
   openRoot,
+  refreshRoot,
   type AppContext
 } from './context'
 import { loadImportToken, regenerateImportToken } from './settings'
@@ -148,6 +149,8 @@ export function registerIpcHandlers(ctx: AppContext): void {
     if (id !== ctx.library.currentRootId) await openRoot(ctx, rootPath)
     return currentRoot(ctx)
   })
+
+  handle(IPC.refreshLibrary, (): Promise<boolean> => refreshRoot(ctx, 'manual'))
 
   // 登録を外すだけで、フォルダの中身には触らない。開いていたものなら次の候補へ移る
   handle(IPC.removeLibrary, async (_event, id: number): Promise<RootInfo | null> => {

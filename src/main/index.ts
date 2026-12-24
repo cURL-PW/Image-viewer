@@ -8,6 +8,7 @@ import {
   cloudModeKey,
   loadImportTarget,
   openRoot,
+  refreshRoot,
   type AppContext
 } from './context'
 import { LibraryDb } from './db'
@@ -191,6 +192,12 @@ function createWindow(): BrowserWindow {
   })
 
   window.once('ready-to-show', () => window.show())
+
+  // スマホで保存してから PC に戻ってきたとき、iCloud が置いた画像を拾う。
+  // 監視の通知が来ないことがあるので、前回の走査から時間が経っていれば差分を取り直す
+  window.on('focus', () => {
+    if (context) void refreshRoot(context, 'focus')
+  })
 
   // 起動直後にルートが決まっていた場合、読み込み完了後に必ず 1 度伝える
   window.webContents.on('did-finish-load', () => {

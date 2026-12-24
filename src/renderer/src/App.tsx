@@ -40,6 +40,13 @@ export default function App(): React.JSX.Element {
         return
       }
 
+      // 更新もどこからでも効くようにする (入力欄にいても)
+      if (event.key === 'F5') {
+        event.preventDefault()
+        if (state.root) void state.refreshLibrary()
+        return
+      }
+
       const target = event.target as HTMLElement | null
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return
       if (state.settingsOpen) {
