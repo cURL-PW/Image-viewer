@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2b2f45"/>
+      <stop offset="1" stop-color="#15161c"/>
+    </linearGradient>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8cc0ff"/>
+      <stop offset="1" stop-color="#4f8fe8"/>
+    </linearGradient>
+    <linearGradient id="tag" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffd166"/>
+      <stop offset="1" stop-color="#f4a62a"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="18" stdDeviation="22" flood-color="#000" flood-opacity="0.45"/>
+    </filter>
+    <clipPath id="photo">
+      <rect x="236" y="250" width="552" height="430" rx="36"/>
+    </clipPath>
+  </defs>
+
+  <!-- 背景 (角丸スクエア) -->
+  <rect x="64" y="64" width="896" height="896" rx="200" fill="url(#bg)"/>
+  <rect x="64" y="64" width="896" height="896" rx="200" fill="none" stroke="#ffffff" stroke-opacity="0.08" stroke-width="6"/>
+
+  <!-- 後ろの写真 -->
+  <g transform="rotate(-9 512 512)" filter="url(#shadow)">
+    <rect x="212" y="226" width="600" height="478" rx="44" fill="#3a3f58"/>
+  </g>
+
+  <!-- 手前の写真 -->
+  <g filter="url(#shadow)">
+    <rect x="212" y="226" width="600" height="478" rx="52" fill="#f4f6fb"/>
+    <g clip-path="url(#photo)">
+      <rect x="236" y="250" width="552" height="430" fill="url(#sky)"/>
+      <circle cx="636" cy="360" r="52" fill="#fff4c9"/>
+      <path d="M236 680 L236 590 L392 432 L520 560 L590 494 L788 668 L788 680 Z" fill="#2f5fa8"/>
+      <path d="M236 680 L236 620 L392 470 L560 640 L600 680 Z" fill="#244c8a"/>
+    </g>
+  </g>
+
+  <!-- タグ -->
+  <g transform="rotate(-30 680 720)" filter="url(#shadow)">
+    <path d="M560 640 L770 640 Q800 640 800 670 L800 770 Q800 800 770 800 L560 800 L490 720 Z" fill="url(#tag)"/>
+    <circle cx="548" cy="720" r="20" fill="#2b2f45"/>
+  </g>
+</svg>

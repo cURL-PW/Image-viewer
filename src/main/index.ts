@@ -182,6 +182,8 @@ function createWindow(): BrowserWindow {
     backgroundColor: '#1a1a1e',
     show: false,
     autoHideMenuBar: true,
+    // mac は .app のアイコンが使われるので指定しない (Windows / Linux の開発時やタスクバー用)
+    ...(process.platform === 'darwin' ? {} : { icon: path.join(__dirname, '../../build/icon.png') }),
     webPreferences: {
       preload: path.join(__dirname, '../preload/index.js'),
       contextIsolation: true,
