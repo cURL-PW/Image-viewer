@@ -1,4 +1,9 @@
-import { DEFAULT_SETTINGS, type AppSettings } from '@shared/types'
+import {
+  DEFAULT_SETTINGS,
+  VIEWER_TAGS_MAX_HEIGHT,
+  VIEWER_TAGS_MIN_HEIGHT,
+  type AppSettings
+} from '@shared/types'
 import { generateToken } from './import-server'
 import type { LibraryDb } from './db'
 
@@ -34,6 +39,10 @@ export function normalizeSettings(input: Partial<AppSettings>): AppSettings {
     debugLog: input.debugLog === true,
     thumbnailSize: clamp(input.thumbnailSize as number, 96, 512, DEFAULT_SETTINGS.thumbnailSize),
     edgeClickRatio: clamp(input.edgeClickRatio as number, 0.05, 0.45, DEFAULT_SETTINGS.edgeClickRatio),
+    viewerTagsHeight:
+      typeof input.viewerTagsHeight === 'number' && !Number.isNaN(input.viewerTagsHeight)
+        ? Math.round(clamp(input.viewerTagsHeight, VIEWER_TAGS_MIN_HEIGHT, VIEWER_TAGS_MAX_HEIGHT, 0))
+        : null,
     sortKey: (['path', 'name', 'mtime', 'size'] as const).includes(input.sortKey as never)
       ? (input.sortKey as AppSettings['sortKey'])
       : DEFAULT_SETTINGS.sortKey,

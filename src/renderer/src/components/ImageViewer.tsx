@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ImageInfo } from '@shared/api'
-import { TagCategory, imageUrl, type ImageSource } from '@shared/types'
+import {
+  TagCategory,
+  VIEWER_TAGS_MAX_HEIGHT,
+  VIEWER_TAGS_MIN_HEIGHT,
+  imageUrl,
+  type ImageSource
+} from '@shared/types'
 import { confirmAndTrash } from '../lib/trash'
 import { useStore } from '../store'
 import TagInput from './TagInput'
@@ -15,6 +21,8 @@ const WHEEL_NOTCH = 120
 const PRELOAD_RADIUS = 2
 /** 全画面中、画面下端からこの距離にマウスが来たらバーを出す (px) */
 const DOCK_REVEAL_ZONE = 80
+/** タグ欄を広げても画像側にこれだけは残す (px) */
+const STAGE_RESERVE = 200
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value))
@@ -32,6 +40,12 @@ function wheelNotches(event: WheelEvent, viewportHeight: number): number {
         ? event.deltaY * viewportHeight
         : event.deltaY
   return pixels / WHEEL_NOTCH
+}
+
+/** タグ欄の高さを、最小値と「画像側を残せる範囲」に収める */
+function clampTagsHeight(height: number): number {
+  const max = Math.min(VIEWER_TAGS_MAX_HEIGHT, window.innerHeight - STAGE_RESERVE)
+  return Math.round(Math.max(VIEWER_TAGS_MIN_HEIGHT, Math.min(max, height)))
 }
 
 function tagClass(category: number): string {
@@ -66,10 +80,13 @@ export default function ImageViewer(): React.JSX.Element | null {
   const removeTag = useStore((state) => state.removeTag)
   const tagsVersion = useStore((state) => state.tagsVersion)
   const showSimilar = useStore((state) => state.showSimilar)
+  const savedTagsHeight = useStore((state) => state.settings?.viewerTagsHeight ?? null)
+  const updateSettings = useStore((state) => state.updateSettings)
 
   const viewerRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const dockRef = useRef<HTMLDivElement>(null)
+  const tagsRef = useRef<HTMLDivElement>(null)
   const [stageSize, setStageSize] = useState({ width: 0, height: 0 })
   /** ステージの縦スクロールバーの幅。右の矢印をバーに重ねないために使う */
   const [gutter, setGutter] = useState(0)
@@ -79,6 +96,9 @@ export default function ImageViewer(): React.JSX.Element | null {
   const [showTags, setShowTags] = useState(true)
   /** 全画面中、画面下端にマウスを寄せてバーを出しているか */
   const [dockRevealed, setDockRevealed] = useState(false)
+  /** タグ欄の上端をドラッグしている間の高さ。離したら設定に保存する */
+  const [draggingTagsHeight, setDraggingTagsHeight] = useState<number | null>(null)
+  const tagsResize = useRef<{ pointerId: number; y: number; height: number } | null>(null)
 
   // ズーム後にスクロール位置を補正するためのアンカー
   const pendingAnchor = useRef<{ x: number; y: number; ratio: number } | null>(null)
@@ -209,6 +229,8 @@ export default function ImageViewer(): React.JSX.Element | null {
     const onWheel = (event: WheelEvent): void => {
       const stage = stageRef.current
       if (!stage) return
+      // 下のバーやタグ欄の上では拡大縮小しない。タグ欄はそのままスクロールさせる
+      if (dockRef.current?.contains(event.target as Node)) return
       event.preventDefault()
       // Shift + ホイールは縦スクロール
       if (event.shiftKey) {
@@ -264,6 +286,34 @@ export default function ImageViewer(): React.JSX.Element | null {
     }
   }, [])
 
+  // タグ欄の上端のつまみ。pointer capture で、つまみの外へ出ても追従させる
+  const onTagsResizeStart = (event: React.PointerEvent<HTMLDivElement>): void => {
+    const tags = tagsRef.current
+    if (event.button !== 0 || !tags) return
+    event.preventDefault()
+    event.currentTarget.setPointerCapture(event.pointerId)
+    tagsResize.current = {
+      pointerId: event.pointerId,
+      y: event.clientY,
+      height: tags.getBoundingClientRect().height
+    }
+    setDraggingTagsHeight(clampTagsHeight(tagsResize.current.height))
+  }
+  const onTagsResizeMove = (event: React.PointerEvent<HTMLDivElement>): void => {
+    const resize = tagsResize.current
+    if (!resize || resize.pointerId !== event.pointerId) return
+    // 上へドラッグすると広がる
+    setDraggingTagsHeight(clampTagsHeight(resize.height + (resize.y - event.clientY)))
+  }
+  const onTagsResizeEnd = (event: React.PointerEvent<HTMLDivElement>): void => {
+    const resize = tagsResize.current
+    if (!resize || resize.pointerId !== event.pointerId) return
+    tagsResize.current = null
+    const height = clampTagsHeight(resize.height + (resize.y - event.clientY))
+    setDraggingTagsHeight(null)
+    void updateSettings({ viewerTagsHeight: height })
+  }
+
   const onImageLoad = (event: React.SyntheticEvent<HTMLImageElement>): void =>
     setNatural({
       width: event.currentTarget.naturalWidth,
@@ -283,6 +333,8 @@ export default function ImageViewer(): React.JSX.Element | null {
       : null
   /** 「幅に合わせる」でどれだけ拡大すればよいか */
   const widthScale = baseWidth > 0 ? stageSize.width / baseWidth : 1
+  /** タグ欄の高さ。null は自動 (中身に合わせて最大 96px) */
+  const tagsHeight = draggingTagsHeight ?? savedTagsHeight
 
   return (
     <div
@@ -296,7 +348,7 @@ export default function ImageViewer(): React.JSX.Element | null {
               const rect = event.currentTarget.getBoundingClientRect()
               const nearBottom = event.clientY >= rect.bottom - DOCK_REVEAL_ZONE
               const overDock = dockRef.current?.contains(event.target as Node) ?? false
-              setDockRevealed(nearBottom || overDock)
+              setDockRevealed(nearBottom || overDock || tagsResize.current !== null)
             }
           : undefined
       }
@@ -403,6 +455,22 @@ export default function ImageViewer(): React.JSX.Element | null {
         ref={dockRef}
         className={`viewer__dock${dockRevealed ? ' viewer__dock--revealed' : ''}`}
       >
+        {showTags && (
+          <div
+            className={`viewer__tags-resizer${
+              draggingTagsHeight !== null ? ' viewer__tags-resizer--active' : ''
+            }`}
+            role="separator"
+            aria-orientation="horizontal"
+            aria-label="タグ欄の高さ"
+            title="ドラッグでタグ欄の高さを変える (ダブルクリックで自動に戻す)"
+            onPointerDown={onTagsResizeStart}
+            onPointerMove={onTagsResizeMove}
+            onPointerUp={onTagsResizeEnd}
+            onPointerCancel={onTagsResizeEnd}
+            onDoubleClick={() => void updateSettings({ viewerTagsHeight: null })}
+          />
+        )}
         <div className="viewer__bar">
           <button
             type="button"
@@ -521,7 +589,12 @@ export default function ImageViewer(): React.JSX.Element | null {
         {showTags && info?.source && <SourceLine source={info.source} />}
 
         {showTags && (
-          <div className="viewer__tags">
+          <div
+            ref={tagsRef}
+            className={`viewer__tags${tagsHeight !== null ? ' viewer__tags--sized' : ''}`}
+            style={tagsHeight !== null ? { height: `${tagsHeight}px` } : undefined}
+            data-testid="viewer-tags"
+          >
             {info === null ? (
               <span className="viewer__meta">読み込み中…</span>
             ) : info.tags.length === 0 ? (

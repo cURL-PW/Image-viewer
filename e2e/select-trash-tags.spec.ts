@@ -199,6 +199,83 @@ test('単画像ビューでタグを手で足し、外せる (外したタグは
   await expect(tags.locator('.chip', { hasText: 'red_image' })).toHaveCount(0)
 })
 
+test('タグ欄はマウスを乗せてホイールでスクロールでき、上端のドラッグで高さを変えられる', async () => {
+  await cell('b/07.png').click()
+  const tags = window.locator('.viewer__tags')
+  const input = tags.getByRole('combobox', { name: '追加するタグ' })
+  // 既定の高さ (最大 96px) に収まらないだけタグを足す
+  for (let i = 1; i <= 40; i += 1) {
+    await input.fill(`long_tag_name_${String(i).padStart(2, '0')}`)
+    await input.press('Enter')
+  }
+  await expect(tags.locator('.chip', { hasText: 'long_tag_name_40' })).toBeAttached()
+  const zoom = window.locator('.viewer__meta').filter({ hasText: '%' })
+  await expect(zoom).toHaveText('100%')
+  await expect.poll(() => tags.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true)
+
+  // タグ欄の上でホイールを回すとタグ欄がスクロールし、画像は拡大縮小しない
+  await tags.evaluate((el) => (el.scrollTop = 0))
+  const box = (await tags.boundingBox())!
+  await window.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await window.mouse.wheel(0, 120)
+  await expect.poll(() => tags.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
+  await expect(zoom).toHaveText('100%')
+
+  // 画像の上では今までどおり拡大縮小する
+  const stage = (await window.locator('.viewer__stage').boundingBox())!
+  await window.mouse.move(stage.x + stage.width / 2, stage.y + stage.height / 2)
+  await window.mouse.wheel(0, -120)
+  await expect(zoom).not.toHaveText('100%')
+  await window.locator('.viewer__stage').dblclick()
+  await expect(zoom).toHaveText('100%')
+
+  // 上端のつまみを上へドラッグすると広がる
+  const before = box.height
+  const handle = window.getByRole('separator', { name: 'タグ欄の高さ' })
+  const grip = (await handle.boundingBox())!
+  await window.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2)
+  await window.mouse.down()
+  await window.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2 - 150, { steps: 5 })
+  await window.mouse.up()
+  await expect
+    .poll(async () => (await tags.boundingBox())!.height)
+    .toBeGreaterThan(before + 140)
+  const resized = (await tags.boundingBox())!.height
+  // 広げても画像側は残る
+  expect((await window.locator('.viewer__stage').boundingBox())!.height).toBeGreaterThan(100)
+  await handle.hover()
+  await window.screenshot({ path: `${SHOTS}/tags-03-resized.png` })
+
+  // 高さは覚えていて、別の画像でも同じ
+  await expect
+    .poll(() => window.evaluate('window.api.getSettings().then((s) => s.viewerTagsHeight)'))
+    .toBe(Math.round(resized))
+  await window.keyboard.press('ArrowLeft')
+  await expect(window.locator('.viewer__name')).toHaveText('06.png')
+  expect(Math.abs((await tags.boundingBox())!.height - resized)).toBeLessThan(2)
+
+  // 下へドラッグすると狭まる
+  const grip2 = (await handle.boundingBox())!
+  await window.mouse.move(grip2.x + grip2.width / 2, grip2.y + grip2.height / 2)
+  await window.mouse.down()
+  await window.mouse.move(grip2.x + grip2.width / 2, grip2.y + grip2.height / 2 + 100, {
+    steps: 5
+  })
+  await window.mouse.up()
+  await expect
+    .poll(async () => (await tags.boundingBox())!.height)
+    .toBeLessThan(resized - 90)
+
+  // ダブルクリックで自動 (中身に合わせて最大 96px) に戻す
+  await handle.dblclick()
+  await expect
+    .poll(() => window.evaluate('window.api.getSettings().then((s) => s.viewerTagsHeight)'))
+    .toBe(null)
+  await window.keyboard.press('ArrowRight')
+  await expect(window.locator('.viewer__name')).toHaveText('07.png')
+  expect((await tags.boundingBox())!.height).toBeLessThanOrEqual(97)
+})
+
 test('選択バーで、選んだ画像にまとめてタグを足し外しできる', async () => {
   await cell('a/02.png').click({ modifiers: [ctrl] })
   await cell('a/03.png').click({ modifiers: [ctrl] })

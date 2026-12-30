@@ -30,6 +30,14 @@ describe('normalizeSettings', () => {
     expect(normalizeSettings({ edgeClickRatio: 0.9 }).edgeClickRatio).toBe(0.45)
   })
 
+  it('タグ欄の高さは既定で自動 (null)、数値は範囲に丸める', () => {
+    expect(normalizeSettings({}).viewerTagsHeight).toBe(null)
+    expect(normalizeSettings({ viewerTagsHeight: 'x' as never }).viewerTagsHeight).toBe(null)
+    expect(normalizeSettings({ viewerTagsHeight: Number.NaN }).viewerTagsHeight).toBe(null)
+    expect(normalizeSettings({ viewerTagsHeight: 5 }).viewerTagsHeight).toBe(40)
+    expect(normalizeSettings({ viewerTagsHeight: 180.6 }).viewerTagsHeight).toBe(181)
+  })
+
   it('デバッグログは既定で無効、明示的に true のときだけ有効', () => {
     expect(normalizeSettings({}).debugLog).toBe(false)
     expect(normalizeSettings({ debugLog: undefined }).debugLog).toBe(false)

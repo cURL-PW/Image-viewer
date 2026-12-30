@@ -1001,8 +1001,40 @@ select,
 
 /* バーとタグ欄の入れ物。通常はそのまま下に並べる */
 .viewer__dock {
+  position: relative;
   display: flex;
   flex-direction: column;
+}
+
+/*
+ * タグ欄の高さを変えるつまみ。下のバーの上端に重ねた細い帯で、上下にドラッグする。
+ * 見た目は線だけにして、つかめる幅は上下に少し広げる。
+ */
+.viewer__tags-resizer {
+  position: absolute;
+  top: -4px;
+  right: 0;
+  left: 0;
+  z-index: 6;
+  height: 8px;
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.viewer__tags-resizer::after {
+  position: absolute;
+  top: 3px;
+  right: 0;
+  left: 0;
+  height: 2px;
+  background: transparent;
+  content: '';
+  transition: background 0.1s ease;
+}
+
+.viewer__tags-resizer:hover::after,
+.viewer__tags-resizer--active::after {
+  background: var(--accent);
 }
 
 /*
@@ -1053,12 +1085,20 @@ select,
 .viewer__tags {
   display: flex;
   flex-wrap: wrap;
+  align-content: flex-start;
   gap: 4px;
   max-height: 96px;
   overflow: auto;
+  overscroll-behavior: contain;
   padding: 8px 10px;
   border-top: 1px solid var(--border);
   background: var(--bg-panel);
+}
+
+/* 高さを手で決めたとき。決めた高さを使い、画像側を残すため画面の高さでも抑える */
+.viewer__tags--sized {
+  flex-shrink: 0;
+  max-height: max(40px, calc(100vh - 200px));
 }
 
 /* ブラウザから取り込んだ画像の取り込み元 */
