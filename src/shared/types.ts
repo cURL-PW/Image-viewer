@@ -244,6 +244,11 @@ export interface AppSettings {
   thumbnailSize: number
   /** 画像左右のページ送りクリック領域の比率 (0-0.5) */
   edgeClickRatio: number
+  /**
+   * 画像表示の下のタグ欄の高さ (px)。上端をドラッグして変える。
+   * null は自動 (中身に合わせて最大 96px)
+   */
+  viewerTagsHeight: number | null
   sortKey: SortKey
   sortOrder: SortOrder
   /**
@@ -314,6 +319,10 @@ export interface BrowserImportInfo {
   target: ImportTarget | null
 }
 
+/** タグ欄の高さの範囲 (px)。実際の上限は画面の高さでも抑える */
+export const VIEWER_TAGS_MIN_HEIGHT = 40
+export const VIEWER_TAGS_MAX_HEIGHT = 2000
+
 export const DEFAULT_SETTINGS: AppSettings = {
   modelId: 'SmilingWolf/wd-eva02-large-tagger-v3',
   generalThreshold: 0.35,
@@ -324,6 +333,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   debugLog: false,
   thumbnailSize: 256,
   edgeClickRatio: 0.25,
+  viewerTagsHeight: null,
   sortKey: 'path',
   sortOrder: 'asc',
   copyExcludeTags: [],
